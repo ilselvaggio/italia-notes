@@ -109,8 +109,6 @@
         .summary-box b { float:right; }
         .trend-up { color:#e74c3c; font-size:10px; margin-right:6px; }
         .trend-down { color:#2ecc71; font-size:10px; margin-right:6px; }
-        .trend-legend { font-size:10px; opacity:0.75; margin-top:4px; }
-        .trend-legend .trend-up, .trend-legend .trend-down { margin-right:2px; }
         
         .btn-download { background-color: #bdc3c7; color: #333; border: 1px solid #95a5a6; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 11px; display: none; }
         #loading { display:none; color: #f1c40f; font-weight: bold; font-size: 11px; }
@@ -266,7 +264,7 @@
             var tot = { open: 0, closed30: 0, opened30: 0 };
             Object.keys(regionConfig).forEach(k => { var m = regionMeta(k); tot.open += m.open; tot.closed30 += m.closed30; tot.opened30 += m.opened30; });
             var sum = document.createElement('div'); sum.className = "summary-box";
-            sum.innerHTML = `Note aperte in Italia <b>${tot.open.toLocaleString('it-IT')}</b><br>Nuove ultimi 30 gg <b>${tot.opened30.toLocaleString('it-IT')}</b><br>Chiuse ultimi 30 gg <b>${tot.closed30.toLocaleString('it-IT')}</b><div class="trend-legend"><span class="trend-up">▲</span><span class="trend-down">▼</span>= variazione note aperte in 30 gg</div>`;
+            sum.innerHTML = `Note aperte in Italia <b>${tot.open.toLocaleString('it-IT')}</b><br>Nuove ultimi 30 gg <b>${tot.opened30.toLocaleString('it-IT')}</b><br>Chiuse ultimi 30 gg <b>${tot.closed30.toLocaleString('it-IT')}</b>`;
             sb.appendChild(sum);
 
             Object.keys(regionConfig).sort((a, b) => density(a) - density(b)).forEach(key => {
