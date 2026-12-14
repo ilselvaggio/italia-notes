@@ -329,7 +329,9 @@
                     regionLayers[k] = l;
                     l.on('click', (e) => {
                         L.DomEvent.stopPropagation(e);
-                        if (window.innerWidth <= 700) return;
+                        if (k === selectedRegionKey) return;
+                        // su mobile il primo tocco in panoramica mostra solo l'etichetta
+                        if (window.innerWidth <= 700 && viewMode === 'regions') return;
                         changeRegion(k);
                     });
                     l.bindTooltip(`${regionConfig[k].name}: ${regionMeta(k).open}`, { direction: "center", className: "region-label" });
@@ -341,8 +343,14 @@
         map.addLayer(layers.regions);
     }
 
+    var regionLoadSeq = 0;
     function changeRegion(key) {
+        var prevKey = selectedRegionKey;
         selectedRegionKey = key;
+        var seq = ++regionLoadSeq;
+        if (prevKey && regionLayers[prevKey] && regionsGeoLayer) regionsGeoLayer.resetStyle(regionLayers[prevKey]);
+        currentData = null;
+        layers.open.clearLayers(); layers.closed.clearLayers();
         viewMode = 'notes';
         activeAgeFilters.clear();
 
@@ -360,13 +368,17 @@
             map.fitBounds(b.getBounds());
         }
 
-        document.getElementById('loading').style.display = 'block';
+        var loadingEl = document.getElementById('loading');
+        loadingEl.innerText = loadingEl.dataset.text || (loadingEl.dataset.text = loadingEl.innerText);
+        loadingEl.style.display = 'block';
         document.getElementById('btnDownload').style.display = 'none';
         fetch(`data/notes_${key}.geojson?v=` + new Date().getTime()).then(r => r.json()).then(data => {
+            if (seq !== regionLoadSeq) return;  // nel frattempo è stata scelta un'altra regione
             currentData = data;
             renderSidebar(); renderMarkers(data);
             document.getElementById('loading').style.display = 'none';
         }).catch(() => {
+            if (seq !== regionLoadSeq) return;
             document.getElementById('loading').innerText = "Dati non disponibili";
         });
     }
