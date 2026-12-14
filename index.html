@@ -116,6 +116,11 @@
         .logo-row { display: flex; gap: 15px; margin-top: 8px; justify-content: center; align-items: center; }
         .logo-link { display: inline-block; width: 32px; height: 32px; transition: transform 0.2s; }
         .logo-link img { width: 100%; height: 100%; object-fit: contain; }
+        .logo-link.josm { width: auto; }
+        .josm-msg { font-size: 11px; color: #c0392b; margin-top: 4px; }
+        .note-imgs { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; margin-top: 6px; }
+        .note-imgs a { display: block; flex: 1 1 45%; }
+        .note-imgs img { width: 100%; max-height: 160px; object-fit: cover; border-radius: 4px; background: #eee; display: block; }
 
         /* MOBILE */
         @media (max-width: 700px) {
@@ -383,15 +388,45 @@
         });
     }
 
-    function popupHtml(p) {
+    // immagini linkate nel testo della nota (StreetComplete, Commons, link diretti)
+    function noteImages(text) {
+        var out = [];
+        (String(text || "").match(/https?:\/\/[^\s<>"']+/g) || []).forEach(u => {
+            u = u.replace(/[.,;:!?)\]]+$/, "");
+            var img = null, m;
+            if ((m = u.match(/^https?:\/\/commons\.wikimedia\.org\/wiki\/File:(.+)$/i))) img = "https://commons.wikimedia.org/wiki/Special:FilePath/" + m[1] + "?width=400";
+            else if (/\.(jpe?g|png|webp|gif)(\?.*)?$/i.test(u)) img = u;
+            if (img && !out.some(o => o.src === img)) out.push({ src: img, href: u });
+        });
+        return out.slice(0, 4);
+    }
+
+    function popupHtml(p, lat, lon) {
         var d = ageDays(p);
         var info = p.status === 'open'
             ? `aperta il ${p.created} (${fmtAge(d)})`
             : `chiusa il ${p.closed}`;
+        var imgs = noteImages(p.text);
         return `<div style="text-align:center; min-width:200px"><b>Nota #${p.id}</b><br><small>${info}<br>da ${esc(p.user)} · ${p.comments} commenti</small>
             ${p.text ? `<div class="note-text">${esc(p.text)}</div>` : ""}
-            <div class="logo-row"><a href="https://www.openstreetmap.org/note/${p.id}" target="_blank" class="logo-link" title="Apri su OpenStreetMap"><img src="https://upload.wikimedia.org/wikipedia/commons/b/b0/Openstreetmap_logo.svg"></a></div></div>`;
+            ${imgs.length ? `<div class="note-imgs">${imgs.map(i => `<a href="${esc(i.href)}" target="_blank" rel="noopener"><img src="${esc(i.src)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.style.display='none'"></a>`).join("")}</div>` : ""}
+            <div class="logo-row"><a href="https://www.openstreetmap.org/note/${p.id}" target="_blank" class="logo-link" title="Apri su OpenStreetMap"><img src="https://upload.wikimedia.org/wikipedia/commons/b/b0/Openstreetmap_logo.svg"></a>
+            <a href="#" class="logo-link josm" title="Apri in JOSM (Remote Control)" onclick="openInJosm(${lat}, ${lon}, this); return false;"><img src="https://upload.wikimedia.org/wikipedia/commons/c/c0/JOSM_Logotype_2019.svg"></a></div>
+            <div class="josm-msg" style="display:none"></div></div>`;
     }
+
+    function openInJosm(lat, lon, el) {
+        var dd = 0.002;
+        var url = `http://127.0.0.1:8111/load_and_zoom?left=${lon - dd}&right=${lon + dd}&top=${lat + dd}&bottom=${lat - dd}`;
+        var msg = el.closest('div').parentNode.querySelector('.josm-msg');
+        fetch(url).then(r => { if (!r.ok) throw 0; msg.style.display = 'none'; })
+            .catch(() => { msg.innerText = "JOSM non raggiungibile: è aperto con Remote Control attivo?"; msg.style.display = 'block'; });
+    }
+
+    // ridimensiona il popup quando le immagini finiscono di caricare
+    map.on('popupopen', e => {
+        e.popup.getElement().querySelectorAll('.note-imgs img').forEach(img => img.addEventListener('load', () => e.popup.update()));
+    });
 
     function selectedOpen() {
         var sel = activeAgeFilters.size > 0;
@@ -404,7 +439,7 @@
         feats.forEach(f => {
             L.circleMarker([f.geometry.coordinates[1], f.geometry.coordinates[0]], {
                 pane: 'markersPane', radius: 4.5, fillColor: bucketOf(f.properties).color, color: "#fff", weight: 1, fillOpacity: 0.85
-            }).bindPopup(() => popupHtml(f.properties)).addTo(layers.open);
+            }).bindPopup(() => popupHtml(f.properties, f.geometry.coordinates[1], f.geometry.coordinates[0])).addTo(layers.open);
         });
         var cC = 0;
         data.features.forEach(f => {
@@ -412,7 +447,7 @@
             cC++;
             L.circleMarker([f.geometry.coordinates[1], f.geometry.coordinates[0]], {
                 pane: 'markersPane', radius: 4.5, fillColor: "#2ecc71", color: "#fff", weight: 1, fillOpacity: 0.85
-            }).bindPopup(() => popupHtml(f.properties)).addTo(layers.closed);
+            }).bindPopup(() => popupHtml(f.properties, f.geometry.coordinates[1], f.geometry.coordinates[0])).addTo(layers.closed);
         });
 
         document.getElementById('count-open').innerText = `(${feats.length})`;
